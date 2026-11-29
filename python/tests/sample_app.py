@@ -149,6 +149,19 @@ async def boom() -> dict:
     raise SampleError("nope")
 
 
+# Routers nested two deep, as the apps do (api_router → feature router).
+nested = APIRouter(prefix="/deep")
+
+
+@nested.get("/items/{item_id}", operation_id="get_item")
+async def get_item(item_id: int, _: User = Depends(auth.get_current_user)) -> dict:
+    """A route behind two router prefixes."""
+    return {"id": item_id}
+
+
+router.include_router(nested)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     async with mcp.lifespan():

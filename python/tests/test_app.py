@@ -59,8 +59,10 @@ def test_request_id_and_metrics(client):
     assert len(generated) == 32
     # A hostile id is replaced, not echoed.
     assert client.get("/api/health", headers={"X-Request-ID": "a b\nc"}).headers["x-request-id"] != "a b\nc"
+    client.get("/api/deep/items/7", headers=client.alice)
     metrics = client.get("/metrics").text
     assert 'route="/api/notes/{note_id}"' in metrics
+    assert 'route="/api/deep/items/{item_id}"' in metrics
     assert (
         'http_requests_total{method="GET",route="/api/notes/{note_id}",service="sample",status="200"}'
         in metrics
@@ -95,6 +97,7 @@ def test_tools_generated_from_openapi():
         "maybe_note",
         "get_text",
         "bug",
+        "get_item",
     }
     tools = {t.name: t for t in mcp.tools()}
     note = tools["create_note"]

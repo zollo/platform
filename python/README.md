@@ -23,7 +23,7 @@ Released as a wheel on the zollo/platform GitHub release `py-v<version>`:
 
 ```toml
 dependencies = [
-    "zollo-platform[mcp] @ https://github.com/zollo/platform/releases/download/py-v0.1.0/zollo_platform-0.1.0-py3-none-any.whl",
+    "zollo-platform[mcp] @ https://github.com/zollo/platform/releases/download/py-v0.1.1/zollo_platform-0.1.1-py3-none-any.whl",
 ]
 ```
 
