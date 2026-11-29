@@ -144,8 +144,14 @@ def configure_logging(
 
 
 def _route_template(scope: Scope) -> str:
-    # FastAPI routes set scope["route"]; for plain Starlette routes (e.g. /mcp) find the
-    # matched route by its endpoint.
+    # FastAPI versions that keep included routers nested set scope["route"] to the inner
+    # route (its path lacks the routers' prefixes) and record the full template here.
+    context = (scope.get("fastapi") or {}).get("effective_route_context")
+    full = getattr(context, "path_format", None)
+    if isinstance(full, str) and full:
+        return full
+    # Otherwise FastAPI routes set scope["route"]; for plain Starlette routes (e.g. /mcp)
+    # find the matched route by its endpoint.
     route = scope.get("route")
     if route is None and scope.get("endpoint") is not None:
         app = scope.get("app")
@@ -204,6 +210,8 @@ class ObservabilityMiddleware:
                         "route": route,
                         "path": scope.get("path"),
                         "status": status,
+                        # The peer address (the real client behind uvicorn --proxy-headers).
+                        "client": (scope.get("client") or ("", 0))[0],
                         "duration_ms": round(elapsed * 1000, 1),
                     },
                 )

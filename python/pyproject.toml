@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zollo-platform"
-version = "0.1.0"
+version = "0.1.1"
 description = "Shared backend building blocks for the Zollo Platform FastAPI apps."
 readme = "README.md"
 license = "MIT"
