@@ -11,7 +11,8 @@ Writes the managed files every Zollo repo shares:
 Usage:
     python tools/bootstrap/zollo_bootstrap.py PATH [--infra] [--check]
 
-`--infra` is for infrastructure repos (homelab-k8s): Renovate never automerges there.
+`--infra` is for infrastructure repos (homelab-k8s): Renovate never automerges there, and PR
+titles are not forced into Conventional Commits (nothing is versioned from them).
 `--check` writes nothing and exits 1 if any managed file would change.
 Standard library only.
 """
@@ -93,10 +94,9 @@ def claude_settings(current: dict) -> dict:
 
 def planned_files(repo: Path, infra: bool) -> dict[Path, str]:
     """Return {path: desired content} for every managed file."""
-    files = {
-        repo / ".github/workflows/claude-review.yml": _template("workflows/claude-review.yml"),
-        repo / ".github/workflows/pr-title.yml": _template("workflows/pr-title.yml"),
-    }
+    files = {repo / ".github/workflows/claude-review.yml": _template("workflows/claude-review.yml")}
+    if not infra:
+        files[repo / ".github/workflows/pr-title.yml"] = _template("workflows/pr-title.yml")
     for name in ("issue-tracker.md", "triage-labels.md", "domain.md"):
         files[repo / "docs/agents" / name] = _template(f"agents/{name}")
 
@@ -114,7 +114,7 @@ def planned_files(repo: Path, infra: bool) -> dict[Path, str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("repo", type=Path, help="path to the repo checkout")
-    parser.add_argument("--infra", action="store_true", help="infrastructure repo: no Renovate automerge")
+    parser.add_argument("--infra", action="store_true", help="infrastructure repo: no Renovate automerge, no PR-title check")
     parser.add_argument("--check", action="store_true", help="exit 1 if anything would change; write nothing")
     args = parser.parse_args(argv)
 

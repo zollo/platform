@@ -75,6 +75,7 @@ def test_managed_block_is_replaced_in_place(repo: Path) -> None:
 
 def test_infra_disables_automerge_and_can_be_removed(repo: Path) -> None:
     run(repo, "--infra")
+    assert not (repo / ".github/workflows/pr-title.yml").exists()
     rules = json.loads((repo / "renovate.json").read_text())["packageRules"]
     assert rules == [zb.INFRA_RULE]
     run(repo)

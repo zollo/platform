@@ -21,7 +21,7 @@ it contains:
 
 ```bash
 python3 tools/bootstrap/zollo_bootstrap.py ../navi            # apply
-python3 tools/bootstrap/zollo_bootstrap.py ../homelab-k8s --infra   # no Renovate automerge
+python3 tools/bootstrap/zollo_bootstrap.py ../homelab-k8s --infra   # no Renovate automerge, no PR-title check
 python3 tools/bootstrap/zollo_bootstrap.py ../navi --check    # exit 1 on drift
 ```
 
