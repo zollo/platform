@@ -114,7 +114,9 @@ def planned_files(repo: Path, infra: bool) -> dict[Path, str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("repo", type=Path, help="path to the repo checkout")
-    parser.add_argument("--infra", action="store_true", help="infrastructure repo: no Renovate automerge, no PR-title check")
+    parser.add_argument(
+        "--infra", action="store_true", help="infrastructure repo: no Renovate automerge, no PR-title check"
+    )
     parser.add_argument("--check", action="store_true", help="exit 1 if anything would change; write nothing")
     args = parser.parse_args(argv)
 
