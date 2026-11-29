@@ -17,6 +17,21 @@
     "labels": ["security"]
   },
   "labels": ["dependencies"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The zollo-platform wheel, installed from its zollo/platform GitHub release.",
+      "managerFilePatterns": ["/(^|/)pyproject\\.toml$/", "/(^|/)requirements[^/]*\\.txt$/"],
+      "matchStrings": [
+        "zollo/platform/releases/download/py-v(?<currentValue>\\d+\\.\\d+\\.\\d+)/zollo_platform-\\d+\\.\\d+\\.\\d+-py3-none-any\\.whl"
+      ],
+      "depNameTemplate": "zollo-platform",
+      "packageNameTemplate": "zollo/platform",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^py-v(?<version>.+)$",
+      "autoReplaceStringTemplate": "zollo/platform/releases/download/py-v{{{newValue}}}/zollo_platform-{{{newValue}}}-py3-none-any.whl"
+    }
+  ],
   "packageRules": [
     {
       "description": "Group non-major Python updates into one weekly PR.",
@@ -52,6 +67,11 @@
       "matchPackageNames": ["node"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Shared Zollo code: never automerged, so each app's CI and review see the bump.",
+      "matchDepNames": ["zollo-platform"],
+      "automerge": false
     }
   ]
 }
