@@ -32,6 +32,7 @@ class Database:
 
     def __init__(self, url: str, *, null_pool: bool = False, **engine_kwargs: Any) -> None:
         self.url = url
+        self._engine_kwargs = engine_kwargs
         self.engine = _engine(url, null_pool, **engine_kwargs)
         self.sessions = session_factory(self.engine)
 
@@ -47,4 +48,4 @@ class Database:
     def worker_engine(self) -> AsyncEngine:
         """A fresh NullPool engine for one Celery task run (each runs its own
         `asyncio.run`); dispose it when the task ends."""
-        return _engine(self.url, True)
+        return _engine(self.url, True, **self._engine_kwargs)

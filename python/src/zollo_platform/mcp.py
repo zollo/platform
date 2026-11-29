@@ -45,6 +45,8 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
 
+from zollo_platform.observability import request_id_var
+
 MCP_PATH = "/mcp"
 
 _REF_PREFIX = "#/components/schemas/"
@@ -73,6 +75,8 @@ class Operation:
     body_fields: list[str] | None = None
     # Multipart fields carrying a file (sent base64 as an argument of the same name).
     file_fields: list[str] = field(default_factory=list)
+    # The output schema wraps a non-object response in `result`.
+    wrapped_output: bool = False
 
 
 # --------------------------------------------------------------------------- schema
@@ -131,7 +135,10 @@ def _is_file(schema: dict[str, Any]) -> bool:
     )
 
 
-def _output_schema(operation: dict[str, Any], components: dict[str, Any]) -> dict[str, Any] | None:
+def _output_schema(
+    operation: dict[str, Any], components: dict[str, Any]
+) -> tuple[dict[str, Any] | None, bool]:
+    """The tool's output schema, and whether it wraps the response in `result`."""
     for status in ("200", "201"):
         content = operation.get("responses", {}).get(status, {}).get("content", {})
         schema = content.get("application/json", {}).get("schema")
@@ -140,13 +147,12 @@ def _output_schema(operation: dict[str, Any], components: dict[str, Any]) -> dic
         resolved = _resolve(schema, components)
         if resolved.get("type") == "object":
             # Output schemas need "type": "object" at the top, so inline the model.
-            return _with_defs(copy.deepcopy(resolved), components)
-        # Structured content must be an object: wrap anything else in `result`.
-        return _with_defs(
-            {"type": "object", "properties": {"result": schema}, "required": ["result"]},
-            components,
-        )
-    return None
+            return _with_defs(copy.deepcopy(resolved), components), False
+        # Structured content must be an object: wrap anything else (lists, optional
+        # models) in `result`.
+        wrapped = {"type": "object", "properties": {"result": schema}, "required": ["result"]}
+        return _with_defs(wrapped, components), True
+    return None, False
 
 
 def _annotations(method: str, tags: list[str], open_world_tags: frozenset[str]) -> types.ToolAnnotations:
@@ -257,12 +263,13 @@ def _build_operation(
     if required:
         input_schema["required"] = required
     description = operation.get("description") or operation.get("summary") or name
+    output_schema, op.wrapped_output = _output_schema(operation, components)
     op.tool = types.Tool(
         name=name,
         title=operation.get("summary"),
         description=description,
         inputSchema=_with_defs(input_schema, components),
-        outputSchema=_output_schema(operation, components),
+        outputSchema=output_schema,
         annotations=_annotations(method, operation.get("tags", []), options.open_world_tags),
     )
     return op
@@ -424,11 +431,13 @@ class OpenAPIMCP:
             request = _build_request(op, dict(params.arguments or {}))
         except ToolCallError as exc:
             return _error(str(exc))
-        headers = {}
+        # The inner request keeps the outer one's id, so its log lines can be joined.
+        headers = {"X-Request-ID": request_id_var.get() or ""}
         token = _bearer(_ctx_headers(ctx))
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        transport = httpx2.ASGITransport(app=self.app)
+        # A bug in a route becomes a 500 result, as over REST, not a JSON-RPC failure.
+        transport = httpx2.ASGITransport(app=self.app, raise_app_exceptions=False)
         base_url = f"http://{self.name}.internal"
         async with httpx2.AsyncClient(transport=transport, base_url=base_url) as c:
             resp = await c.request(headers=headers, **request)
@@ -436,10 +445,14 @@ class OpenAPIMCP:
             return _error(_error_text(resp))
         if resp.status_code == 204 or not resp.content:
             return types.CallToolResult(content=[types.TextContent(type="text", text="Done.")])
-        data = resp.json()
-        structured = data if isinstance(data, dict) else {"result": data}
-        if op.tool.output_schema is None:
-            structured = None
+        try:
+            data = resp.json()
+        except ValueError:
+            ctype = resp.headers.get("content-type", "unknown")
+            return _error(f"The operation returned {ctype}, which this tool can't pass on.")
+        structured: Any = None
+        if op.tool.output_schema is not None:
+            structured = {"result": data} if op.wrapped_output else data
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=json.dumps(data, ensure_ascii=False))],
             structuredContent=structured,

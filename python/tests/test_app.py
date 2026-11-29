@@ -86,7 +86,16 @@ def test_access_log_is_json_with_request_id(client, capfd):
 
 def test_tools_generated_from_openapi():
     names = {t.name for t in mcp.tools()}
-    assert names == {"whoami", "create_note", "get_note", "upload_file", "admin_stats"}
+    assert names == {
+        "whoami",
+        "create_note",
+        "get_note",
+        "upload_file",
+        "admin_stats",
+        "maybe_note",
+        "get_text",
+        "bug",
+    }
     tools = {t.name: t for t in mcp.tools()}
     note = tools["create_note"]
     assert note.input_schema["required"] == ["title"]
@@ -123,9 +132,21 @@ def test_mcp_calls_run_the_real_routes(client):
         client, key, "tools/call", {"name": "upload_file", "arguments": {"file": "aGVsbG8=", "label": "x"}}
     )["result"]
     assert up["structuredContent"] == {"size": 5, "label": "x"}
+    # Non-object outputs (an optional model) are wrapped in `result`, whatever comes back.
+    maybe = _rpc(client, key, "tools/call", {"name": "maybe_note", "arguments": {}})["result"]
+    assert maybe["structuredContent"] == {"result": {"title": "latest", "body": ""}}
+    empty = _rpc(client, key, "tools/call", {"name": "maybe_note", "arguments": {"empty": True}})
+    assert empty["result"]["structuredContent"] == {"result": None}
+    text = _rpc(client, key, "tools/call", {"name": "get_text", "arguments": {}})["result"]
+    assert text["isError"] and "text/plain" in text["content"][0]["text"]
+    bug = _rpc(client, key, "tools/call", {"name": "bug", "arguments": {}})["result"]
+    assert bug["isError"] and bug["content"][0]["text"].startswith("500")
     # ?key= for URL-only clients.
     token = key["Authorization"].split()[1]
     assert _rpc(client, {}, "tools/list", {}, url=f"/mcp?key={token}")["result"]["tools"]
+    # The /mcp endpoint (a plain Starlette route) gets its own metrics label.
+    metrics = client.get("/metrics").text
+    assert 'route="/mcp"' in metrics
 
 
 def test_tools_document_and_export(tmp_path):

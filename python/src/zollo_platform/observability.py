@@ -144,7 +144,15 @@ def configure_logging(
 
 
 def _route_template(scope: Scope) -> str:
+    # FastAPI routes set scope["route"]; for plain Starlette routes (e.g. /mcp) find the
+    # matched route by its endpoint.
     route = scope.get("route")
+    if route is None and scope.get("endpoint") is not None:
+        app = scope.get("app")
+        for candidate in getattr(getattr(app, "router", None), "routes", ()):
+            if getattr(candidate, "endpoint", None) is scope["endpoint"]:
+                route = candidate
+                break
     path = getattr(route, "path", None)
     return path if isinstance(path, str) and path else _UNMATCHED
 

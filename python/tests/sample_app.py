@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 
 import jwt
 from fastapi import APIRouter, Depends, FastAPI, File, Form, UploadFile
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy import Boolean, String, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -122,6 +123,24 @@ async def create_key(
 async def admin_stats(_: User = Depends(auth.get_admin_user)) -> dict:
     """Admins only."""
     return {"users": 1}
+
+
+@router.get("/notes/latest/maybe", operation_id="maybe_note")
+async def maybe_note(empty: bool = False, _: User = Depends(auth.get_current_user)) -> Note | None:
+    """An optional model: the tool wraps it in `result`."""
+    return None if empty else Note(title="latest")
+
+
+@router.get("/text", operation_id="get_text")
+async def get_text(_: User = Depends(auth.get_current_user)) -> PlainTextResponse:
+    """Not JSON."""
+    return PlainTextResponse("plain")
+
+
+@router.get("/bug", operation_id="bug")
+async def bug(_: User = Depends(auth.get_current_user)) -> dict:
+    """An unhandled exception."""
+    raise RuntimeError("bug")
 
 
 @router.get("/boom", operation_id="boom")

@@ -47,11 +47,12 @@ class Upstream(AppError):
     status_code = 502
 
 
-def install_error_handler(app: FastAPI, base: type[AppError] = AppError) -> None:
-    """Map `base` (and its subclasses) to JSON responses on `app`."""
+def install_error_handler(app: FastAPI) -> None:
+    """Map `AppError` and every subclass (the shared ones above and the app's own) to
+    `{"detail": ...}` JSON responses on `app`."""
 
     async def _handle(_: Request, exc: Exception) -> JSONResponse:
         assert isinstance(exc, AppError)
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
-    app.add_exception_handler(base, _handle)
+    app.add_exception_handler(AppError, _handle)

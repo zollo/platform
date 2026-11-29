@@ -14,8 +14,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: python-release
+  cancel-in-progress: false
+
 jobs:
   release:
+    # Only main is ever released, even when dispatched by hand from another branch.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
