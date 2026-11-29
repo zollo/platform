@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "zollo-platform": {
+      "source": {
+        "source": "directory",
+        "path": "."
+      }
+    }
+  },
+  "enabledPlugins": {
+    "zollo-platform@zollo-platform": true,
+    "mattpocock-skills@zollo-platform": true
+  }
+}

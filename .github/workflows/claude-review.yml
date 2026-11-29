@@ -1,0 +1,66 @@
+name: Claude review (reusable)
+
+# Two-axis code review (standards + spec) of a pull request, posted as one PR comment.
+# Called from each Zollo repo's .github/workflows/claude-review.yml. Advisory for now:
+# the job passes whatever the findings are. See README "Code review".
+on:
+  workflow_call:
+    inputs:
+      skip_authors:
+        description: JSON list of PR authors to skip (bots that open dependency PRs).
+        type: string
+        default: '["renovate[bot]", "dependabot[bot]"]'
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+
+jobs:
+  review:
+    name: Claude review
+    # Same-repo, non-draft PRs only: fork PRs never get the secret on public repos.
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(fromJSON(inputs.skip_authors), github.event.pull_request.user.login)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@c3d45e8e941e1b2ad7b278c57482d9c5bf1f35b3 # v1.0.99
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: https://github.com/zollo/platform.git
+          plugins: mattpocock-skills@zollo-platform
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            BASE BRANCH: ${{ github.event.pull_request.base.ref }}
+
+            Review this pull request with the `mattpocock-skills:code-review` skill. The PR
+            branch is checked out with full history.
+
+            - Fixed point: `origin/${{ github.event.pull_request.base.ref }}`. Do not ask for it.
+            - Issue tracker: GitHub Issues through `gh`. Spec source, in order: issues the PR or
+              its commits reference (`gh issue view <n>`), then the PR title and description
+              (`gh pr view ${{ github.event.pull_request.number }}`). Do not ask the user; if
+              neither describes the intent, report "no spec available" on the Spec axis.
+            - Standards sources: CLAUDE.md, CONTRIBUTING.md, docs/ and any other file in the
+              repo that documents how code should be written.
+            - This is non-interactive: never ask questions, never edit files, never push.
+
+            Then post the result as a single PR comment, replacing your previous one:
+            `gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body-file <file>`
+            Start the comment with the line `<!-- zollo-claude-review -->` and the heading
+            `## Claude review`, then the skill's `## Standards` and `## Spec` sections and its
+            one-line summary. End with:
+            `Fix the reasonable findings and push; see the zollo-pr-ready skill.`
+          claude_args: |
+            --allowedTools "Skill,Agent,Read,Glob,Grep,Write,Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*),Bash(git merge-base:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(gh pr comment:*)"

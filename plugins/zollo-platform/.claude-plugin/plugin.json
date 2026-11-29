@@ -1,0 +1,12 @@
+{
+  "name": "zollo-platform",
+  "description": "Zollo Platform skills shared by every Zollo app's Claude project.",
+  "version": "0.1.0",
+  "author": {
+    "name": "zollo",
+    "url": "https://github.com/zollo"
+  },
+  "homepage": "https://github.com/zollo/platform",
+  "repository": "https://github.com/zollo/platform",
+  "license": "MIT"
+}

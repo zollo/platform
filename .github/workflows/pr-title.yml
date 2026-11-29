@@ -1,0 +1,35 @@
+name: PR title (reusable)
+
+# Enforce Conventional Commit PR titles. Zollo repos squash-merge with the PR title as the
+# commit subject, so the title drives semantic versioning.
+on:
+  workflow_call:
+
+jobs:
+  lint:
+    name: Lint PR title
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@v5
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            chore
+            ci
+            build
+            refactor
+            perf
+            test
+            style
+            revert
+          # Subject should not start uppercase or end with a period.
+          subjectPattern: ^(?![A-Z])(?!.*\.$).+$
+          subjectPatternError: |
+            The PR title subject "{subject}" is invalid: it must not start with
+            an uppercase letter or end with a period.
