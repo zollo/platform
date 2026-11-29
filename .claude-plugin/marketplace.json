@@ -1,0 +1,39 @@
+{
+  "name": "zollo-platform",
+  "owner": {
+    "name": "zollo",
+    "url": "https://github.com/zollo"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for the Zollo Platform apps: the Zollo skills plus pinned, reviewed third-party skills.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "zollo-platform",
+      "source": "./plugins/zollo-platform",
+      "description": "Zollo Platform skills: get a branch PR-ready (tests, two-axis code review, fixes), and more as the platform grows.",
+      "category": "engineering"
+    },
+    {
+      "name": "mattpocock-skills",
+      "source": {
+        "source": "github",
+        "repo": "mattpocock/skills",
+        "sha": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
+      },
+      "description": "Matt Pocock's engineering skills (MIT), pinned to a reviewed commit. Zollo uses code-review and setup-matt-pocock-skills.",
+      "category": "engineering"
+    },
+    {
+      "name": "logo-design",
+      "source": {
+        "source": "github",
+        "repo": "kaankiziltug/logo-design-skill",
+        "sha": "e9eaddc07895575253d6663320354a708f53e955"
+      },
+      "description": "Logo and icon design from brief to production files (MIT), pinned to a reviewed commit. Its reference logo library is trademarked material for study only: never copy it into a Zollo repo.",
+      "category": "design"
+    }
+  ]
+}
