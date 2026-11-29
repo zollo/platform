@@ -4,3 +4,8 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+# FastAPI's Depends() in argument defaults is idiomatic.
+ignore = ["B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["zollo_platform", "tests"]

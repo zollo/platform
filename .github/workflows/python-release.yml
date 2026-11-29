@@ -1,0 +1,61 @@
+name: Release zollo-platform
+
+# Publishes the zollo-platform Python package as a wheel on a GitHub release
+# `py-v<version>` whenever main carries a version that has no release yet. Apps install it
+# from that release URL, so bump `version` in python/pyproject.toml (and
+# src/zollo_platform/__init__.py) to ship a change.
+
+on:
+  push:
+    branches: [main]
+    paths: ["python/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Only main is ever released, even when dispatched by hand from another branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Version
+        id: version
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("python/pyproject.toml", "rb"))["project"]["version"])')
+          init=$(python -c 'import re; print(re.search(r"__version__ = \"(.+)\"", open("python/src/zollo_platform/__init__.py").read())[1])')
+          if [ "$version" != "$init" ]; then
+            echo "::error::pyproject.toml says $version but __init__.py says $init"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "py-v$version" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Test
+        if: steps.version.outputs.exists != 'true'
+        run: pip install -e "python[dev]" && pytest -q python/tests
+      - name: Build
+        if: steps.version.outputs.exists != 'true'
+        run: pip wheel --no-deps -w dist ./python
+      - name: Release
+        if: steps.version.outputs.exists != 'true'
+        run: |
+          gh release create "py-v$VERSION" dist/*.whl \
+            --title "zollo-platform $VERSION" --target "$GITHUB_SHA" \
+            --notes "Install: \`zollo-platform @ https://github.com/$GITHUB_REPOSITORY/releases/download/py-v$VERSION/zollo_platform-$VERSION-py3-none-any.whl\`"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}

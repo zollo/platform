@@ -6,7 +6,7 @@ certainly, diglett, tabula) and their deployment repo, homelab-k8s. The plan, th
 services*.
 
 This repo holds everything that is a library or tooling. It grows phase by phase; today (Phase 0)
-it contains:
+it contains (Phase 1 adds the Python package):
 
 | Path | What |
 |---|---|
@@ -15,6 +15,8 @@ it contains:
 | `.github/workflows/claude-review.yml` | Reusable workflow: two-axis Claude code review on every PR, one PR comment |
 | `.github/workflows/pr-title.yml` | Reusable workflow: Conventional Commit PR titles |
 | `renovate/default.json` | Renovate preset for every Zollo repo |
+| `python/` | `zollo-platform` Python package (S1): errors, DB, auth, health, observability, OpenAPI → MCP. See `python/README.md` |
+| `.github/workflows/python-release.yml` | Publishes the package as a wheel on release `py-v<version>` when its version changes |
 | `tools/bootstrap/` | `zollo_bootstrap.py`: applies or checks the baseline files in a repo |
 
 ## Using it in a repo

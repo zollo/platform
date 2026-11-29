@@ -10,11 +10,15 @@ pip install ruff pytest
 ruff check . && ruff format --check .
 pytest -q tools/tests
 python3 tools/bootstrap/zollo_bootstrap.py <repo> [--infra] [--check]
+pip install -e "python[dev]" && pytest -q python/tests   # zollo-platform package
 ```
 
 ## Conventions
 
 - Python for code, standard library only in `tools/` (it runs in any repo checkout).
+- `python/` is the `zollo-platform` package the apps install from a GitHub release wheel. Keep
+  behaviour backwards compatible; to ship, bump `version` in `python/pyproject.toml` and
+  `__init__.py` together (`python-release.yml` publishes `py-v<version>`), then bump the apps.
 - Every change here reaches every Zollo repo: the reusable workflows are used at `@main` and the
   bootstrap templates are copied into the repos. Keep changes backwards compatible, and after a
   template change re-run the bootstrap on the repos (it is idempotent).

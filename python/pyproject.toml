@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "zollo-platform"
+version = "0.1.0"
+description = "Shared backend building blocks for the Zollo Platform FastAPI apps."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+# Ranges, not pins: each app pins exact versions in its own pyproject.
+dependencies = [
+    "fastapi>=0.115",
+    "sqlalchemy[asyncio]>=2.0",
+    "pyjwt>=2.9",
+    "bcrypt>=4.0",
+    "prometheus-client>=0.20",
+]
+
+[project.optional-dependencies]
+# MCP server generated from the app's OpenAPI schema.
+mcp = ["mcp>=2.3", "httpx2>=2.10"]
+# SecretBox (Fernet) for credentials an admin saves in the database.
+crypto = ["cryptography>=42"]
+dev = [
+    "pytest>=8",
+    "aiosqlite>=0.20",
+    "mcp>=2.3",
+    "httpx2>=2.10",
+    "cryptography>=42",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zollo_platform"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
