@@ -1,9 +1,9 @@
 name: Build, sign & scan images (reusable)
 
-# Build and push one or more images to GHCR as <repo>-<name> (or <repo> for name ""),
-# tagged latest / X.Y.Z / X.Y / sha-<short>, with an SBOM and build provenance pushed to
-# the registry, a keyless cosign signature, a Grype vulnerability scan (SARIF in the
-# Security tab; advisory unless fail-on is set), and the SBOM attached to the release.
+# Build and push one or more images to GHCR as <repo>-<name> (or <repo> for name ""). Each
+# is pushed as sha-<short> with an SBOM, scanned with Grype (SARIF in the Security tab;
+# advisory unless fail-on is set), then signed (cosign keyless), attested, and only then
+# tagged latest / X.Y.Z / X.Y. The SPDX SBOM is attached to the release.
 #   images:
 #     needs: [version]
 #     uses: zollo/platform/.github/workflows/images.yml@main
@@ -67,20 +67,20 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=raw,value=latest
-            type=semver,pattern={{version}},value=${{ inputs.version }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }}
-            type=sha,format=short
+      - name: Tags
+        id: tags
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          short="sha-${SHA::7}"
+          echo "staging=${IMAGE}:${short}" >> "$GITHUB_OUTPUT"
+          mm=$(echo "$VERSION" | cut -d. -f1-2)
+          echo "release=${IMAGE}:latest ${IMAGE}:${VERSION} ${IMAGE}:${mm}" >> "$GITHUB_OUTPUT"
       - name: Build timestamp
         id: bt
         run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-      - name: Build & push
+      # Pushed under its sha-<short> tag only: latest / X.Y.Z / X.Y follow after the scan.
+      - name: Build & push (staging tag)
         id: build
         uses: docker/build-push-action@v6
         with:
@@ -90,24 +90,18 @@ jobs:
           platforms: ${{ inputs.platforms }}
           push: true
           sbom: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.tags.outputs.staging }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.created=${{ steps.bt.outputs.value }}
           build-args: |
             APP_VERSION=${{ inputs.version }}
             GIT_COMMIT=${{ github.sha }}
             BUILD_TIME=${{ steps.bt.outputs.value }}
-          cache-from: type=gha,scope=${{ matrix.image.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}
-      - name: Sign image (keyless)
-        env:
-          DIGEST: ${{ steps.build.outputs.digest }}
-        run: cosign sign --yes "${IMAGE}@${DIGEST}"
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-name: ${{ env.IMAGE }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
+          cache-from: type=gha,scope=${{ matrix.image.name || 'image' }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name || 'image' }}
       - name: SBOM (SPDX)
         uses: anchore/sbom-action@v0
         with:
@@ -126,13 +120,31 @@ jobs:
           only-fixed: true
           output-format: sarif
       - name: Upload scan results
-        if: always() && steps.scan.outputs.sarif != '' && !github.event.repository.private
+        if: ${{ !cancelled() && steps.scan.outputs.sarif != '' && !github.event.repository.private }}
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: ${{ steps.scan.outputs.sarif }}
           category: grype-${{ matrix.image.name || 'image' }}
+      - name: Sign image (keyless)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - name: Release tags (latest, X.Y.Z, X.Y)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.tags.outputs.release }}
+        run: |
+          args=()
+          for t in $TAGS; do args+=(-t "$t"); done
+          docker buildx imagetools create "${args[@]}" "${IMAGE}@${DIGEST}"
       - name: Attach SBOM to the release
-        if: inputs.tag != ''
+        if: ${{ !cancelled() && inputs.tag != '' && steps.build.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}

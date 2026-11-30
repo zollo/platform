@@ -54,7 +54,8 @@ jobs:
       - uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}
-          build-mode: none
+          # Go (and C/C++) can't be analysed without a build.
+          build-mode: ${{ contains(fromJSON('["go", "c-cpp"]'), matrix.language) && 'autobuild' || 'none' }}
       - uses: github/codeql-action/analyze@v3
         with:
           category: /language:${{ matrix.language }}

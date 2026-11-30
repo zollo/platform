@@ -75,9 +75,14 @@ jobs:
       - name: Audit dependencies (pip-audit)
         if: inputs.audit
         continue-on-error: ${{ !inputs.audit-strict }}
+        # Only what the project installed from PyPI: pip-audit runs from its own venv, and
+        # URL/path installs (the app itself, the zollo-platform wheel) aren't on PyPI.
         run: |
-          pip install pip-audit
-          pip-audit --progress-spinner off --skip-editable
+          python -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install -q pip-audit
+          pip freeze --exclude-editable | grep -v ' @ ' > "$RUNNER_TEMP/requirements.txt"
+          "$RUNNER_TEMP/audit/bin/pip-audit" --progress-spinner off --no-deps --disable-pip \
+            -r "$RUNNER_TEMP/requirements.txt"
 
   postgres:
     name: Test on Postgres

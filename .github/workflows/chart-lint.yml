@@ -67,7 +67,9 @@ jobs:
           done <<< "$RENDERS"
           while IFS= read -r line; do
             [ -n "${line// }" ] || continue
-            flags="${line%%=>*}"; want="${line#*=> }"
+            [[ "$line" == *"=>"* ]] || { echo "::error::expect line without '=>': $line"; exit 1; }
+            flags="${line%%=>*}"; want="${line#*=>}"
+            want="${want#"${want%%[![:space:]]*}"}"; want="${want%"${want##*[![:space:]]}"}"
             echo "expect: $flags => $want"
             out=$(helm template t "$CHART" $ARGS $flags)
             grep -qF -- "$want" <<< "$out" || { echo "::error::render with '$flags' lacks '$want'"; exit 1; }

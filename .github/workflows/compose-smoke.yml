@@ -29,7 +29,7 @@ on:
         type: number
         default: 120
       checks:
-        description: Bash run once the stack is healthy (-e: any failing command fails the job).
+        description: Bash run once the stack is healthy; any failing command fails the job.
         type: string
         default: ""
 

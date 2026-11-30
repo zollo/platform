@@ -50,12 +50,14 @@ jobs:
           git tag -a v1.0.0 -m "Release v1.0.0"
           git push origin v1.0.0
       # v6's Angular analyzer ignores the `!` marker (`feat!: ...`), so such a commit
-      # matches no rule and falls back to default_bump: make that major.
+      # matches no rule and falls back to default_bump: make that major. Every commit since
+      # the last version tag counts, like the analyzer does.
       - name: Detect breaking-change marker
         id: bang
         if: steps.check.outputs.seed == 'false'
         run: |
-          if git log -1 --format=%s | grep -Eq '^[a-z]+(\([^)]*\))?!:'; then
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
+          if git log --format=%s ${last:+"$last"..}HEAD | grep -Eq '^[a-z]+(\([^)]*\))?!:'; then
             echo "default_bump=major" >> "$GITHUB_OUTPUT"
           else
             echo "default_bump=patch" >> "$GITHUB_OUTPUT"
