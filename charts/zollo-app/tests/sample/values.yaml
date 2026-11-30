@@ -1,0 +1,13 @@
+image:
+  backend: ghcr.io/zollo/sample-backend
+  tag: ""
+backend:
+  podSecurityContext: null
+  securityContext: null
+  nodeSelector:
+    kubernetes.io/os: linux
+service:
+  backendPort: 8000
+metrics:
+  serviceMonitor:
+    enabled: true

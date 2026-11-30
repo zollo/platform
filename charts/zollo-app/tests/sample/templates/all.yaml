@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "zollo-app.fullname" . }}-backend
+  labels:
+    {{- include "zollo-app.componentLabels" (list . "backend") | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "zollo-app.selectorLabels" (list . "backend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "zollo-app.componentLabels" (list . "backend") | nindent 8 }}
+    spec:
+      securityContext:
+        {{- include "zollo-app.podSecurityContext" .Values.backend.podSecurityContext | nindent 8 }}
+      containers:
+        - name: backend
+          image: {{ include "zollo-app.image" (list . .Values.image.backend) | quote }}
+          ports:
+            - { name: http, containerPort: 8000 }
+          securityContext:
+            {{- include "zollo-app.securityContext" .Values.backend.securityContext | nindent 12 }}
+      {{- include "zollo-app.scheduling" .Values.backend | nindent 6 }}
+---
+{{ include "zollo-app.service" (dict "root" . "component" "backend" "port" .Values.service.backendPort) }}
+---
+{{ include "zollo-app.pdb" (dict "root" . "component" "backend") }}
+---
+{{ include "zollo-app.serviceMonitor" (dict "root" . "component" "backend") }}

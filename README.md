@@ -17,6 +17,8 @@ it contains (Phase 1 adds the Python package):
 | `renovate/default.json` | Renovate preset for every Zollo repo |
 | `python/` | `zollo-platform` Python package (S1): errors, DB, auth, health, observability, OpenAPI → MCP. See `python/README.md` |
 | `.github/workflows/python-release.yml` | Publishes the package as a wheel on release `py-v<version>` when its version changes |
+| `charts/zollo-app/` | `zollo-app` Helm library chart (S5): names, labels, hardened pod defaults, Service, ServiceMonitor, PDB. See its README |
+| `.github/workflows/chart-release.yml` | Publishes the library chart to `oci://ghcr.io/zollo/charts/zollo-app` when its version changes |
 | `tools/bootstrap/` | `zollo_bootstrap.py`: applies or checks the baseline files in a repo |
 
 ## Using it in a repo

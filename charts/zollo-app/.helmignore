@@ -1,0 +1,3 @@
+# Only the templates ship; tests/ holds a sample chart that vendors a copy of this one.
+tests/
+.DS_Store
