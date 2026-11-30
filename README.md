@@ -19,7 +19,7 @@ it contains (Phase 1 adds the Python package):
 | `.github/workflows/compose-smoke.yml` | Reusable: boot the base compose stack, wait for a health URL, run the app's own checks, dump logs on failure |
 | `.github/workflows/chart-lint.yml` | Reusable: helm dependency build, lint, extra renders and `expect` assertions |
 | `.github/workflows/security.yml` | Reusable: gitleaks (CLI image) on the PR's commits or the whole history, CodeQL on public repos |
-| `.github/workflows/release.yml` | Reusable: next semver from Conventional Commits (seeded v1.0.0), tag and GitHub release; outputs version/tag |
+| `.github/workflows/release.yml` | Reusable: next semver from Conventional Commits (seeded v1.0.0), tag and GitHub release; outputs version and tag |
 | `.github/workflows/images.yml` | Reusable: build and push GHCR images with SBOM and provenance, cosign keyless signature, Grype scan (SARIF), SBOM on the release |
 | `.github/workflows/chart-publish.yml` | Reusable: package an app chart at the release version, push to `oci://ghcr.io/zollo/charts`, attach to the release |
 | `renovate/default.json` | Renovate preset for every Zollo repo |

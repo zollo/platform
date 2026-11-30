@@ -38,6 +38,10 @@ on:
         description: Run alembic upgrade head + alembic check in the Postgres job.
         type: boolean
         default: true
+      format-check:
+        description: Also run ruff format --check (off until a repo is formatted).
+        type: boolean
+        default: false
       audit:
         description: Run pip-audit on the installed environment (advisory unless audit-strict).
         type: boolean
@@ -67,6 +71,9 @@ jobs:
         run: ${{ inputs.install }}
       - name: Lint (ruff)
         run: ruff check .
+      - name: Format (ruff)
+        if: inputs.format-check
+        run: ruff format --check .
       - name: Test
         run: ${{ inputs.test-command }}
       - name: Docs check
