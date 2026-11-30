@@ -57,13 +57,15 @@ jobs:
           EXPECT: ${{ inputs.expect }}
         run: |
           set -euo pipefail
-          # Word-splitting of ARGS and each line is intended: they are helm flags.
-          helm lint "$CHART" $ARGS
-          helm template t "$CHART" $ARGS > /dev/null
+          # ARGS and each line are helm flags, split on whitespace (no quoting inside).
+          read -ra args <<< "$ARGS"
+          helm lint "$CHART" "${args[@]}"
+          helm template t "$CHART" "${args[@]}" > /dev/null
           while IFS= read -r line; do
             [ -n "${line// }" ] || continue
             echo "render: $line"
-            helm template t "$CHART" $ARGS $line > /dev/null
+            read -ra extra <<< "$line"
+            helm template t "$CHART" "${args[@]}" "${extra[@]}" > /dev/null
           done <<< "$RENDERS"
           while IFS= read -r line; do
             [ -n "${line// }" ] || continue
@@ -71,6 +73,7 @@ jobs:
             flags="${line%%=>*}"; want="${line#*=>}"
             want="${want#"${want%%[![:space:]]*}"}"; want="${want%"${want##*[![:space:]]}"}"
             echo "expect: $flags => $want"
-            out=$(helm template t "$CHART" $ARGS $flags)
+            read -ra extra <<< "$flags"
+            out=$(helm template t "$CHART" "${args[@]}" "${extra[@]}")
             grep -qF -- "$want" <<< "$out" || { echo "::error::render with '$flags' lacks '$want'"; exit 1; }
           done <<< "$EXPECT"

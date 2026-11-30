@@ -51,7 +51,9 @@ jobs:
       - name: Lint
         env:
           ARGS: ${{ inputs.lint-args }}
-        run: helm lint "$CHART" $ARGS
+        run: |
+          read -ra args <<< "$ARGS"
+          helm lint "$CHART" "${args[@]}"
       - name: Package
         run: helm package "$CHART" --version "$VERSION" --app-version "$VERSION" --destination dist
       - name: Push to GHCR
