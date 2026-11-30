@@ -1,0 +1,134 @@
+name: Python CI (reusable)
+
+# Lint, test and audit one Python project. Called from each app's ci.yml:
+#   backend:
+#     uses: zollo/platform/.github/workflows/python-ci.yml@main
+#     with: {working-directory: backend, postgres-db: navi, database-url-env: NAVI_TEST_DATABASE_URL}
+# With postgres-db set, a second job runs migrations (alembic upgrade + check) and the
+# suite again on Postgres. docs-check runs after the tests (e.g. the OpenAPI drift check).
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        type: string
+        default: backend
+      python-version:
+        type: string
+        default: "3.12"
+      install:
+        description: Install command, run in working-directory.
+        type: string
+        default: pip install ".[dev]"
+      test-command:
+        type: string
+        default: pytest -q
+      docs-check:
+        description: Optional script run after the tests; fail it to fail the job.
+        type: string
+        default: ""
+      postgres-db:
+        description: Database, user and password name for the Postgres job; empty skips that job.
+        type: string
+        default: ""
+      database-url-env:
+        description: Env var the test suite reads the Postgres URL from.
+        type: string
+        default: TEST_DATABASE_URL
+      migrations:
+        description: Run alembic upgrade head + alembic check in the Postgres job.
+        type: boolean
+        default: true
+      format-check:
+        description: Also run ruff format --check (off until a repo is formatted).
+        type: boolean
+        default: false
+      audit:
+        description: Run pip-audit on the installed environment (advisory unless audit-strict).
+        type: boolean
+        default: true
+      audit-strict:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint & test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+          cache-dependency-path: ${{ inputs.working-directory }}/pyproject.toml
+      - name: Install
+        run: ${{ inputs.install }}
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Format (ruff)
+        if: inputs.format-check
+        run: ruff format --check .
+      - name: Test
+        run: ${{ inputs.test-command }}
+      - name: Docs check
+        if: inputs.docs-check != ''
+        run: ${{ inputs.docs-check }}
+      - name: Audit dependencies (pip-audit)
+        if: inputs.audit
+        continue-on-error: ${{ !inputs.audit-strict }}
+        # Only what the project installed from PyPI: pip-audit runs from its own venv, and
+        # URL/path installs (the app itself, the zollo-platform wheel) aren't on PyPI.
+        run: |
+          python -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install -q pip-audit
+          pip freeze --exclude-editable | grep -v ' @ ' > "$RUNNER_TEMP/requirements.txt"
+          "$RUNNER_TEMP/audit/bin/pip-audit" --progress-spinner off --no-deps --disable-pip \
+            -r "$RUNNER_TEMP/requirements.txt"
+
+  postgres:
+    name: Test on Postgres
+    if: inputs.postgres-db != ''
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ${{ inputs.postgres-db }}
+          POSTGRES_PASSWORD: ${{ inputs.postgres-db }}
+          POSTGRES_DB: ${{ inputs.postgres-db }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      POSTGRES_HOST: localhost
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+          cache-dependency-path: ${{ inputs.working-directory }}/pyproject.toml
+      - name: Point the suite at Postgres
+        env:
+          DB: ${{ inputs.postgres-db }}
+          VAR: ${{ inputs.database-url-env }}
+        run: echo "$VAR=postgresql+asyncpg://$DB:$DB@localhost:5432/$DB" >> "$GITHUB_ENV"
+      - name: Install
+        run: ${{ inputs.install }}
+      - name: Migrations apply and match the models
+        if: inputs.migrations
+        run: |
+          alembic upgrade head
+          alembic check
+      - name: Test
+        run: ${{ inputs.test-command }}

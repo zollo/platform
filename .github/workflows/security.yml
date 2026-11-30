@@ -1,0 +1,61 @@
+name: Security scan (reusable)
+
+# Secret scanning (gitleaks, whole history on push, the PR's commits on PRs) and CodeQL
+# (public repos only: private ones need GitHub Advanced Security):
+#   security:
+#     uses: zollo/platform/.github/workflows/security.yml@main
+#     with: {codeql-languages: '["python", "javascript-typescript"]'}
+#     permissions: {contents: read, security-events: write}
+on:
+  workflow_call:
+    inputs:
+      codeql-languages:
+        description: JSON list of CodeQL languages; '[]' skips CodeQL.
+        type: string
+        default: '["python"]'
+      gitleaks-version:
+        type: string
+        default: v8.28.0
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      # The gitleaks CLI from its image: gitleaks-action needs a paid license on orgs.
+      - name: Scan
+        env:
+          IMAGE: ghcr.io/gitleaks/gitleaks:${{ inputs.gitleaks-version }}
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '' }}
+        run: |
+          opts=(git /repo --redact --no-banner --exit-code 1)
+          if [ -n "$RANGE" ]; then opts+=(--log-opts="$RANGE"); fi
+          docker run --rm -v "$PWD:/repo" "$IMAGE" "${opts[@]}"
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    if: inputs.codeql-languages != '[]' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(inputs.codeql-languages) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          # Go (and C/C++) can't be analysed without a build.
+          build-mode: ${{ contains(fromJSON('["go", "c-cpp"]'), matrix.language) && 'autobuild' || 'none' }}
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:${{ matrix.language }}

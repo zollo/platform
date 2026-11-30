@@ -1,0 +1,52 @@
+name: Frontend CI (reusable)
+
+# Build (tsc + vite), test and audit one npm project:
+#   frontend:
+#     uses: zollo/platform/.github/workflows/frontend-ci.yml@main
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        type: string
+        default: frontend
+      node-version:
+        type: string
+        default: "24"
+      audit:
+        description: npm audit --omit=dev (advisory unless audit-strict).
+        type: boolean
+        default: true
+      audit-strict:
+        type: boolean
+        default: false
+      audit-level:
+        description: Lowest severity npm audit reports (low, moderate, high, critical).
+        type: string
+        default: high
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Install
+        # npm ci when a lockfile is committed, so CI builds what was reviewed.
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Type-check & build
+        run: npm run build
+      - name: Test
+        run: npm test
+      - name: Audit runtime dependencies
+        if: inputs.audit
+        continue-on-error: ${{ !inputs.audit-strict }}
+        run: npm audit --omit=dev --audit-level=${{ inputs.audit-level }}

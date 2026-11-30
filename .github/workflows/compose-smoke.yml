@@ -1,0 +1,78 @@
+name: Compose smoke (reusable)
+
+# Boot the base docker-compose.yml (prod images, no dev override), wait for a health URL,
+# run the app's own checks, dump logs on failure and tear down:
+#   smoke:
+#     uses: zollo/platform/.github/workflows/compose-smoke.yml@main
+#     with:
+#       health-url: http://localhost:8000/api/health/ready
+#       checks: |
+#         curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+on:
+  workflow_call:
+    inputs:
+      compose-file:
+        type: string
+        default: docker-compose.yml
+      env-example:
+        description: Copied to .env first when present; empty skips.
+        type: string
+        default: .env.example
+      health-url:
+        type: string
+        required: true
+      health-jq:
+        description: Optional jq expression the health response must satisfy.
+        type: string
+        default: ""
+      timeout-seconds:
+        type: number
+        default: 120
+      checks:
+        description: Bash run once the stack is healthy; any failing command fails the job.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Stack health
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE: docker compose -f ${{ inputs.compose-file }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Create .env
+        if: inputs.env-example != ''
+        env:
+          EXAMPLE: ${{ inputs.env-example }}
+        run: if [ -f "$EXAMPLE" ]; then cp "$EXAMPLE" .env; fi
+      - name: Start the stack
+        run: $COMPOSE up -d --build
+      - name: Wait for health
+        env:
+          URL: ${{ inputs.health-url }}
+          JQ: ${{ inputs.health-jq }}
+          TIMEOUT: ${{ inputs.timeout-seconds }}
+        run: |
+          end=$((SECONDS + TIMEOUT))
+          until curl -fsS "$URL" -o /tmp/health.json 2>/dev/null; do
+            [ $SECONDS -lt $end ] || { echo "::error::$URL not healthy after ${TIMEOUT}s"; exit 1; }
+            sleep 3
+          done
+          cat /tmp/health.json; echo
+          if [ -n "$JQ" ]; then jq -e "$JQ" /tmp/health.json; fi
+      - name: App checks
+        if: inputs.checks != ''
+        shell: bash
+        env:
+          CHECKS: ${{ inputs.checks }}
+        run: bash -euo pipefail -c "$CHECKS"
+      - name: Dump logs on failure
+        if: failure()
+        run: $COMPOSE logs
+      - name: Tear down
+        if: always()
+        run: $COMPOSE down -v

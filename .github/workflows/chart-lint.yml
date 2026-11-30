@@ -1,0 +1,79 @@
+name: Helm chart lint (reusable)
+
+# helm dependency build, lint, one render per line of `renders` (extra helm args each),
+# and `expect` lines asserting that a render contains some text:
+#   chart-lint:
+#     uses: zollo/platform/.github/workflows/chart-lint.yml@main
+#     with:
+#       chart: charts/navi
+#       args: --set existingSecret=lint
+#       renders: |
+#         --set ingress.enabled=true
+#       expect: |
+#         --set metrics.serviceMonitor.enabled=true => kind: ServiceMonitor
+on:
+  workflow_call:
+    inputs:
+      chart:
+        type: string
+        required: true
+      helm-version:
+        type: string
+        default: v3.16.4
+      args:
+        description: Args for every lint and render (e.g. required values).
+        type: string
+        default: ""
+      renders:
+        description: One render per line, each line extra helm template args.
+        type: string
+        default: ""
+      expect:
+        description: "Lines of '<extra args> => <text the render must contain>'."
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint & render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        with:
+          version: ${{ inputs.helm-version }}
+      - name: Dependencies
+        env:
+          CHART: ${{ inputs.chart }}
+        run: helm dependency build "$CHART"
+      - name: Lint & render
+        env:
+          CHART: ${{ inputs.chart }}
+          ARGS: ${{ inputs.args }}
+          RENDERS: ${{ inputs.renders }}
+          EXPECT: ${{ inputs.expect }}
+        run: |
+          set -euo pipefail
+          # ARGS and each line are helm flags, split on whitespace (no quoting inside).
+          read -ra args <<< "$ARGS"
+          helm lint "$CHART" "${args[@]}"
+          helm template t "$CHART" "${args[@]}" > /dev/null
+          while IFS= read -r line; do
+            [ -n "${line// }" ] || continue
+            echo "render: $line"
+            read -ra extra <<< "$line"
+            helm template t "$CHART" "${args[@]}" "${extra[@]}" > /dev/null
+          done <<< "$RENDERS"
+          while IFS= read -r line; do
+            [ -n "${line// }" ] || continue
+            [[ "$line" == *"=>"* ]] || { echo "::error::expect line without '=>': $line"; exit 1; }
+            flags="${line%%=>*}"; want="${line#*=>}"
+            want="${want#"${want%%[![:space:]]*}"}"; want="${want%"${want##*[![:space:]]}"}"
+            echo "expect: $flags => $want"
+            read -ra extra <<< "$flags"
+            out=$(helm template t "$CHART" "${args[@]}" "${extra[@]}")
+            grep -qF -- "$want" <<< "$out" || { echo "::error::render with '$flags' lacks '$want'"; exit 1; }
+          done <<< "$EXPECT"
