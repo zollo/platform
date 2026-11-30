@@ -29,12 +29,14 @@ jobs:
         with:
           fetch-depth: 0
       # The gitleaks CLI from its image: gitleaks-action needs a paid license on orgs.
+      # --verbose lists each finding (file, line, rule, commit); --redact masks the value.
+      # Known false positives go in .gitleaksignore (one finding fingerprint per line).
       - name: Scan
         env:
           IMAGE: ghcr.io/gitleaks/gitleaks:${{ inputs.gitleaks-version }}
           RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '' }}
         run: |
-          opts=(git /repo --redact --no-banner --exit-code 1)
+          opts=(git /repo --redact --verbose --no-banner --exit-code 1)
           if [ -n "$RANGE" ]; then opts+=(--log-opts="$RANGE"); fi
           docker run --rm -v "$PWD:/repo" "$IMAGE" "${opts[@]}"
 
