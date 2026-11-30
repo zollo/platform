@@ -20,6 +20,7 @@ on:
         type: boolean
         default: false
       audit-level:
+        description: Lowest severity npm audit reports (low, moderate, high, critical).
         type: string
         default: high
 
