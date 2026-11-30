@@ -33,14 +33,14 @@ jobs:
       - name: Version
         id: version
         run: |
-          version=$(awk '/^version:/ {print $2}' charts/zollo-app/Chart.yaml)
+          version=$(awk '/^version:/ {gsub(/["']/, "", $2); print $2}' charts/zollo-app/Chart.yaml)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if git rev-parse -q --verify "refs/tags/zollo-app-v$version" > /dev/null; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Test
         if: steps.version.outputs.exists != 'true'
-        run: charts/zollo-app/tests/check.sh
+        run: python3 charts/zollo-app/tests/check.py
       - name: Package and push
         if: steps.version.outputs.exists != 'true'
         run: |

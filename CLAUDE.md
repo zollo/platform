@@ -11,7 +11,7 @@ ruff check . && ruff format --check .
 pytest -q tools/tests
 python3 tools/bootstrap/zollo_bootstrap.py <repo> [--infra] [--check]
 pip install -e "python[dev]" && pytest -q python/tests   # zollo-platform package
-charts/zollo-app/tests/check.sh                          # library chart (needs helm)
+python3 charts/zollo-app/tests/check.py                  # library chart (needs helm)
 ```
 
 ## Conventions

@@ -50,9 +50,9 @@ app.kubernetes.io/component: {{ index . 1 }}
 app.kubernetes.io/component: {{ index . 1 }}
 {{- end }}
 
-{{/* Image tag: .Values.image.tag, else the chart appVersion (a published chart), else "latest". */}}
+{{/* Image tag: .Values.image.tag (quote numeric tags like "1.10" in values), else the chart appVersion (a published chart), else "latest". */}}
 {{- define "zollo-app.tag" -}}
-{{- .Values.image.tag | default .Chart.AppVersion | default "latest" }}
+{{- dig "image" "tag" "" (.Values | merge dict) | toString | default .Chart.AppVersion | default "latest" }}
 {{- end }}
 
 {{/* "<repository>:<tag>" for one image repository: (list . .Values.image.backend) */}}

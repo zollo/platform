@@ -15,7 +15,7 @@ metadata:
   labels:
     {{- include "zollo-app.componentLabels" (list $root .component) | nindent 4 }}
 spec:
-  maxUnavailable: {{ $pdb.maxUnavailable | default 1 }}
+  maxUnavailable: {{ hasKey $pdb "maxUnavailable" | ternary $pdb.maxUnavailable 1 }}
   selector:
     matchLabels:
       {{- include "zollo-app.selectorLabels" (list $root .component) | nindent 6 }}

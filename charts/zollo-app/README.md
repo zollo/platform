@@ -27,3 +27,7 @@ Run `helm dependency build charts/<app>` before `helm lint` / `helm template` / 
 
 `tests/` holds a tiny chart that uses every helper; CI renders it (`helm template`) and checks
 the output.
+
+The GHCR package `charts/zollo-app` must be **public** (like the app charts), so app CI and
+`helm dependency build` can pull it without credentials. New GHCR packages start private: after
+the first release, set its visibility once in the package settings.

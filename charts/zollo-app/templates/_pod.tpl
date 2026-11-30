@@ -1,14 +1,13 @@
 {{/*
 Pod defaults. The hardened baseline (P5): non-root, RuntimeDefault seccomp, no
-privilege escalation, read-only root filesystem, no capabilities. Apps that need
+privilege escalation, read-only root filesystem, no capabilities. The UID is the
+image's own (numeric) USER; set runAsUser/fsGroup in the app's values when a volume
+needs them. Apps that need
 less (nginx images that start as root) pass their own values instead.
 */}}
 
 {{- define "zollo-app.defaultPodSecurityContext" -}}
 runAsNonRoot: true
-runAsUser: 1000
-runAsGroup: 1000
-fsGroup: 1000
 seccompProfile:
   type: RuntimeDefault
 {{- end }}
@@ -44,19 +43,20 @@ affinity, topologySpreadConstraints). Indent it to the pod spec:
   {{- include "zollo-app.scheduling" .Values.backend | nindent 6 }}
 */}}
 {{- define "zollo-app.scheduling" -}}
-{{- with .nodeSelector }}
+{{- $v := . | default dict }}
+{{- with $v.nodeSelector }}
 nodeSelector:
   {{- toYaml . | nindent 2 }}
 {{- end }}
-{{- with .tolerations }}
+{{- with $v.tolerations }}
 tolerations:
   {{- toYaml . | nindent 2 }}
 {{- end }}
-{{- with .affinity }}
+{{- with $v.affinity }}
 affinity:
   {{- toYaml . | nindent 2 }}
 {{- end }}
-{{- with .topologySpreadConstraints }}
+{{- with $v.topologySpreadConstraints }}
 topologySpreadConstraints:
   {{- toYaml . | nindent 2 }}
 {{- end }}
