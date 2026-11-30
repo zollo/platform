@@ -14,6 +14,14 @@ it contains (Phase 1 adds the Python package):
 | `plugins/zollo-platform/` | The Zollo plugin. Skills: `zollo-pr-ready` |
 | `.github/workflows/claude-review.yml` | Reusable workflow: two-axis Claude code review on every PR, one PR comment |
 | `.github/workflows/pr-title.yml` | Reusable workflow: Conventional Commit PR titles |
+| `.github/workflows/python-ci.yml` | Reusable: ruff, pytest, optional docs check, pip-audit; optional second job with Postgres (alembic upgrade + check, pytest) |
+| `.github/workflows/frontend-ci.yml` | Reusable: npm ci, build (tsc + vite), test, npm audit of runtime dependencies |
+| `.github/workflows/compose-smoke.yml` | Reusable: boot the base compose stack, wait for a health URL, run the app's own checks, dump logs on failure |
+| `.github/workflows/chart-lint.yml` | Reusable: helm dependency build, lint, extra renders and `expect` assertions |
+| `.github/workflows/security.yml` | Reusable: gitleaks (CLI image) on the PR's commits or the whole history, CodeQL on public repos |
+| `.github/workflows/release.yml` | Reusable: next semver from Conventional Commits (seeded v1.0.0), tag and GitHub release; outputs version/tag |
+| `.github/workflows/images.yml` | Reusable: build and push GHCR images with SBOM and provenance, cosign keyless signature, Grype scan (SARIF), SBOM on the release |
+| `.github/workflows/chart-publish.yml` | Reusable: package an app chart at the release version, push to `oci://ghcr.io/zollo/charts`, attach to the release |
 | `renovate/default.json` | Renovate preset for every Zollo repo |
 | `python/` | `zollo-platform` Python package (S1): errors, DB, auth, health, observability, OpenAPI → MCP. See `python/README.md` |
 | `.github/workflows/python-release.yml` | Publishes the package as a wheel on release `py-v<version>` when its version changes |
@@ -66,3 +74,11 @@ Every PR is reviewed by Claude instead of Copilot, in two layers:
 
 The reusable workflows are referenced at `@main`; this repo's `main` only changes through
 reviewed PRs.
+
+## CI building blocks
+
+App `ci.yml` files are assembled from the reusable workflows above (`uses:
+zollo/platform/.github/workflows/<name>.yml@main`); each file's header has a calling example.
+App-specific steps stay in the app (the smoke checks are passed in as `checks`). Audits
+(pip-audit, npm audit, Grype) are advisory to start with: they report without failing the
+build, and become strict per repo once their findings are cleared.

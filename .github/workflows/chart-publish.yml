@@ -1,0 +1,68 @@
+name: Publish Helm chart (reusable)
+
+# Package a chart at the release version and push it to oci://ghcr.io/<owner>/charts,
+# then attach the .tgz to the GitHub release:
+#   chart:
+#     needs: [version, images]
+#     uses: zollo/platform/.github/workflows/chart-publish.yml@main
+#     with: {chart: charts/navi, version: ..., tag: ..., lint-args: --set existingSecret=lint}
+#     permissions: {contents: write, packages: write}
+on:
+  workflow_call:
+    inputs:
+      chart:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      tag:
+        description: Release tag to attach the package to; empty skips.
+        type: string
+        default: ""
+      lint-args:
+        type: string
+        default: ""
+      helm-version:
+        type: string
+        default: v3.16.4
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Package & publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      CHART: ${{ inputs.chart }}
+      VERSION: ${{ inputs.version }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ inputs.helm-version }}
+      - name: Dependencies
+        run: helm dependency build "$CHART"
+      - name: Lint
+        env:
+          ARGS: ${{ inputs.lint-args }}
+        run: helm lint "$CHART" $ARGS
+      - name: Package
+        run: helm package "$CHART" --version "$VERSION" --app-version "$VERSION" --destination dist
+      - name: Push to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          echo "$TOKEN" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm push dist/*.tgz "oci://ghcr.io/$OWNER/charts"
+      - name: Attach to the release
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*.tgz --clobber
