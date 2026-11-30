@@ -1,0 +1,55 @@
+name: Release zollo-app chart
+
+# Publishes the zollo-app library chart to oci://ghcr.io/<owner>/charts/zollo-app whenever
+# main carries a chart version that has no `zollo-app-v<version>` tag yet. App charts depend
+# on it by version, so bump `version` in charts/zollo-app/Chart.yaml to ship a change.
+
+on:
+  push:
+    branches: [main]
+    paths: ["charts/zollo-app/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chart-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Only main is ever released, even when dispatched by hand from another branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: azure/setup-helm@v4
+      - name: Version
+        id: version
+        run: |
+          version=$(awk '/^version:/ {print $2}' charts/zollo-app/Chart.yaml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/zollo-app-v$version" > /dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test
+        if: steps.version.outputs.exists != 'true'
+        run: charts/zollo-app/tests/check.sh
+      - name: Package and push
+        if: steps.version.outputs.exists != 'true'
+        run: |
+          helm package charts/zollo-app --destination dist
+          echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm push "dist/zollo-app-$VERSION.tgz" "oci://ghcr.io/$OWNER/charts"
+          git tag "zollo-app-v$VERSION" "$GITHUB_SHA"
+          git push origin "zollo-app-v$VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          OWNER: ${{ github.repository_owner }}
