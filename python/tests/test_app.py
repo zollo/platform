@@ -102,7 +102,7 @@ def test_tools_generated_from_openapi():
     tools = {t.name: t for t in mcp.tools()}
     note = tools["create_note"]
     assert note.input_schema["required"] == ["title"]
-    assert set(note.input_schema["properties"]) == {"title", "body"}
+    assert set(note.input_schema["properties"]) == {"title", "body", "tag"}
     assert tools["get_note"].annotations.read_only_hint is True
     upload = tools["upload_file"].input_schema["properties"]["file"]
     assert upload["contentEncoding"] == "base64"
@@ -128,7 +128,12 @@ def test_mcp_calls_run_the_real_routes(client):
     listed = {t["name"] for t in _rpc(client, key, "tools/list", {})["result"]["tools"]}
     assert "admin_stats" not in listed  # alice isn't an admin
     result = _rpc(client, key, "tools/call", {"name": "create_note", "arguments": {"title": "hi"}})["result"]
-    assert result["structuredContent"] == {"title": "hi", "body": ""}
+    assert result["structuredContent"] == {"title": "hi", "body": "", "tag": None}
+    # Models often send null for every optional argument: a null for a field that can't
+    # be null means "not given"; a nullable field keeps its null.
+    nulls = {"title": "hi", "body": None, "tag": None}
+    result = _rpc(client, key, "tools/call", {"name": "create_note", "arguments": nulls})["result"]
+    assert not result.get("isError") and result["structuredContent"]["body"] == ""
     missing = _rpc(client, key, "tools/call", {"name": "get_note", "arguments": {"note_id": 2}})["result"]
     assert missing["isError"] and missing["content"][0]["text"] == "404 Note not found"
     up = _rpc(
@@ -137,7 +142,7 @@ def test_mcp_calls_run_the_real_routes(client):
     assert up["structuredContent"] == {"size": 5, "label": "x"}
     # Non-object outputs (an optional model) are wrapped in `result`, whatever comes back.
     maybe = _rpc(client, key, "tools/call", {"name": "maybe_note", "arguments": {}})["result"]
-    assert maybe["structuredContent"] == {"result": {"title": "latest", "body": ""}}
+    assert maybe["structuredContent"] == {"result": {"title": "latest", "body": "", "tag": None}}
     empty = _rpc(client, key, "tools/call", {"name": "maybe_note", "arguments": {"empty": True}})
     assert empty["result"]["structuredContent"] == {"result": None}
     text = _rpc(client, key, "tools/call", {"name": "get_text", "arguments": {}})["result"]
