@@ -11,3 +11,12 @@ service:
 metrics:
   serviceMonitor:
     enabled: true
+worker:
+  replicas: 2
+  podAnnotations:
+    checksum/config: user
+    extra: "yes"
+  nodeSelector:
+    kubernetes.io/os: linux
+  resources:
+    requests: { cpu: 10m }

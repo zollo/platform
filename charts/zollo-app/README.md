@@ -7,7 +7,7 @@ monitors its pods the same way.
 # Chart.yaml of an app chart
 dependencies:
   - name: zollo-app
-    version: 0.2.0
+    version: 0.3.0
     repository: oci://ghcr.io/zollo/charts
 ```
 
@@ -25,6 +25,7 @@ Run `helm dependency build charts/<app>` before `helm lint` / `helm template` / 
 | `zollo-app.service (dict "root" . "component" "c" "port" N)` | ClusterIP Service, port `http` |
 | `zollo-app.serviceMonitor (dict "root" . "component" "c")` | ServiceMonitor on `/metrics` when `metrics.serviceMonitor.enabled` |
 | `zollo-app.pdb (dict "root" . "component" "c")` | PodDisruptionBudget, `maxUnavailable: 1` unless `podDisruptionBudget.enabled: false` |
+| `zollo-app.worker (dict "root" . "component" "c" "values" v "image" i "command" list …)` | Deployment for a process with no Service (Celery worker/beat, RQ worker): hardened defaults, runs in a writable `/tmp`, optional `replicas` (or `autoscaled: true` to leave them to an HPA/KEDA), `env`, `envFrom`, `annotations`, `serviceAccountName` (no API token without one); `singleton: true` = one replica, Recreate (a scheduler) |
 
 `tests/` holds a tiny chart that uses every helper; CI renders it (`helm template`) and checks
 the output.

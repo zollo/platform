@@ -51,10 +51,13 @@ def main() -> int:
         "--set", "podDisruptionBudget.enabled=false",
         "--set-string", "image.tag=1.10",
         "--set-json", 'backend.securityContext={"allowPrivilegeEscalation":false}',
+        "--set-json", 'worker.securityContext={"allowPrivilegeEscalation":false}',
     )  # fmt: skip
     for text in ("kind: ServiceMonitor", "kind: PodDisruptionBudget", "readOnlyRootFilesystem"):
         expect(text, off, present=False)
     expect("sample-backend:1.10", off)
+    off_worker = off.split("name: s-sample-worker", 1)[1].split("\n---", 1)[0]
+    expect("allowPrivilegeEscalation: false", off_worker)
 
     expect("maxUnavailable: 0", render("--set", "podDisruptionBudget.maxUnavailable=0"))
 
@@ -65,6 +68,37 @@ def main() -> int:
     expect("app.kubernetes.io/part-of: zollo-platform", pod_labels)
     for text in ("helm.sh/chart", "app.kubernetes.io/version"):
         expect(text, pod_labels, present=False)
+
+    # Workers: no Service, hardened, writable /tmp; beat is a Recreate singleton.
+    worker = out.split("name: s-sample-worker", 1)[1].split("\n---", 1)[0]
+    for text in (
+        "replicas: 2",
+        "app.kubernetes.io/component: worker",
+        "checksum/config: user",
+        'extra: "yes"',
+        "name: sample-secrets",
+        "name: QUEUE",
+        "readOnlyRootFilesystem: true",
+        "mountPath: /tmp",
+        "workingDir: /tmp",
+        "value: /tmp",
+        "automountServiceAccountToken: false",
+        "kubernetes.io/os: linux",
+        "cpu: 10m",
+    ):
+        expect(text, worker)
+    expect("strategy:", worker, present=False)
+    expect("checksum/config: abc", worker, present=False)  # podAnnotations win
+    scaled = out.split("name: s-sample-scaled", 1)[1].split("\n---", 1)[0]
+    for text in ("serviceAccountName: sample-sa", "name: sample-config", 'a: "1"'):
+        expect(text, scaled)
+    for text in ("replicas:", "automountServiceAccountToken", "map["):
+        expect(text, scaled, present=False)
+    zero = render("--set", "worker.replicas=0").split("name: s-sample-worker", 1)[1]
+    expect("replicas: 0", zero.split("\n---", 1)[0])
+    beat = out.split("name: s-sample-beat", 1)[1].split("\n---", 1)[0]
+    for text in ("replicas: 1", "type: Recreate", "- beat"):
+        expect(text, beat)
 
     # The packaged library ships templates only, never the sample (which vendors a copy).
     with tempfile.TemporaryDirectory() as pkg:
