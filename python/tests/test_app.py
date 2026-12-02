@@ -172,3 +172,41 @@ def test_tools_document_and_export(tmp_path):
     )
     assert json.loads(out.read_text())["info"]["version"] == "9.9.9"
     assert json.loads(tools.read_text()) == json.loads(json.dumps(doc))
+
+
+def test_public_mcp_needs_no_key():
+    """`resolve_user=None`: an API without accounts serves its tools to anyone."""
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from zollo_platform.mcp import OpenAPIMCP, tools_document
+
+    @asynccontextmanager
+    async def lifespan(_):
+        async with public.lifespan():
+            yield
+
+    api = FastAPI(title="Open", lifespan=lifespan)
+
+    @api.get("/api/echo", operation_id="echo")
+    def echo(word: str) -> dict:
+        """Say it back."""
+        return {"word": word}
+
+    public = OpenAPIMCP(api, name="open", title="Open", version="1", instructions="", resolve_user=None)
+    public.mount()
+    assert public.public and tools_document(public)["auth"] == "none (public)"
+    with TestClient(api) as c:
+        init = {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "t", "version": "1"},
+        }
+        assert _rpc(c, {}, "initialize", init)["result"]["serverInfo"]["name"] == "open"
+        assert [t["name"] for t in _rpc(c, {}, "tools/list", {})["result"]["tools"]] == ["echo"]
+        call = _rpc(c, {}, "tools/call", {"name": "echo", "arguments": {"word": "hi"}})["result"]
+        assert call["structuredContent"] == {"word": "hi"}
+        # A bearer sent anyway is ignored, not checked.
+        assert _rpc(c, {"Authorization": "Bearer junk"}, "tools/list", {})["result"]["tools"]
