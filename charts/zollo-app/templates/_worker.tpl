@@ -39,13 +39,12 @@ metadata:
     {{- include "zollo-app.componentLabels" (list $root $component) | nindent 4 }}
 spec:
   {{- if .singleton }}
+  # One scheduler, never two during a rollout (any "replicas" given is ignored).
   replicas: 1
-  {{- else if not .autoscaled }}
-  replicas: {{ if kindIs "invalid" .replicas }}1{{ else }}{{ .replicas }}{{ end }}
-  {{- end }}
-  {{- if .singleton }}
   strategy:
     type: Recreate
+  {{- else if not .autoscaled }}
+  replicas: {{ if hasKey . "replicas" }}{{ .replicas }}{{ else }}1{{ end }}
   {{- end }}
   selector:
     matchLabels:
@@ -54,6 +53,7 @@ spec:
     metadata:
       {{- $annotations := .annotations | default dict }}
       {{- if kindIs "string" $annotations }}{{ $annotations = fromYaml $annotations }}{{ end }}
+      {{- /* values.podAnnotations win over the chart's own annotations on the same key. */}}
       {{- $annotations = merge (deepCopy ($v.podAnnotations | default dict)) $annotations }}
       {{- with $annotations }}
       annotations:
