@@ -20,8 +20,9 @@ an AI client go in `excluded` with the reason.
     # routes:     mcp.mount()
 
 Auth: `Authorization: Bearer <API key>` (a session token works too), or `?key=<API
-key>` on the URL for clients that only take a URL. The transport is stateless (JSON
-responses, no session affinity), so any number of replicas can serve it.
+key>` on the URL for clients that only take a URL. An API without accounts passes
+`resolve_user=None` for a public server. The transport is stateless (JSON responses,
+no session affinity), so any number of replicas can serve it.
 """
 
 from __future__ import annotations
@@ -372,8 +373,8 @@ class OpenAPIMCP:
         title: str,
         version: str,
         instructions: str,
-        resolve_user: Callable[[str], Awaitable[Any | None]],
-        unauthorized_detail: str,
+        resolve_user: Callable[[str], Awaitable[Any | None]] | None,
+        unauthorized_detail: str = "An API key is required.",
         excluded: dict[str, str] | None = None,
         is_admin: Callable[[Any], bool] = lambda user: bool(getattr(user, "is_admin", False)),
         website_url: str | None = None,
@@ -384,7 +385,9 @@ class OpenAPIMCP:
         file_description: str = "The file, base64-encoded.",
     ) -> None:
         """`resolve_user(token)` returns the active user a bearer token belongs to, or
-        None; it opens its own database session."""
+        None; it opens its own database session. `resolve_user=None` makes a public
+        server for an API without accounts: no bearer is needed, any bearer sent is
+        passed through to the routes unchecked, and admin-only tools are never listed."""
         self.app = app
         self.name = name
         self.path = path
@@ -429,9 +432,14 @@ class OpenAPIMCP:
         for p in (self.path, self.path + "/"):
             self.app.router.routes.append(Route(p, endpoint=self, methods=["GET", "POST", "DELETE"]))
 
+    @property
+    def public(self) -> bool:
+        """True when the server takes no credentials (`resolve_user=None`)."""
+        return self._resolve_user is None
+
     async def _user(self, headers: dict[str, str] | None) -> Any | None:
         token = _bearer(headers or {})
-        if not token:
+        if not token or self.public:
             return None
         return await self._resolve_user(token)
 
@@ -485,7 +493,8 @@ class OpenAPIMCP:
             stateless_http=True,
             json_response=True,
             max_request_body_size=self._max_request_body_size,
-            # Bearer auth (below) is required, so Host-header pinning adds nothing and
+            # Bearer auth (below) is required, or the server is public (an API without
+            # accounts, nothing to protect), so Host-header pinning adds nothing and
             # would break deployments behind arbitrary hostnames.
             transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
         )
@@ -507,8 +516,10 @@ class OpenAPIMCP:
                 raw = [(k, v) for k, v in scope.get("headers", []) if k != b"authorization"]
                 raw.append((b"authorization", f"Bearer {token}".encode()))
                 scope = {**scope, "headers": raw}
-        user = await self._user({"authorization": f"Bearer {token}"} if token else None)
-        if user is None:
+        if (
+            not self.public
+            and await self._user({"authorization": f"Bearer {token}"} if token else None) is None
+        ):
             response = JSONResponse(
                 {"detail": self._unauthorized_detail},
                 status_code=401,
@@ -545,11 +556,12 @@ def tools_document(mcp: OpenAPIMCP) -> dict[str, Any]:
         "server": mcp.name,
         "transport": "streamable-http",
         "path": mcp.path,
-        "auth": "Authorization: Bearer <API key>",
+        "auth": "none (public)" if mcp.public else "Authorization: Bearer <API key>",
         "generated_from": "openapi.json (one tool per operationId)",
         "excluded_operations": dict(sorted(mcp.excluded.items())),
         "tools": [
             t.model_dump(mode="json", by_alias=True, exclude_none=True)
-            for t in sorted(mcp.tools(), key=lambda t: t.name)
+            # A public server never lists admin-only tools, so neither does its document.
+            for t in sorted(mcp.tools(admin=not mcp.public), key=lambda t: t.name)
         ],
     }
