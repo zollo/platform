@@ -7,17 +7,25 @@ component's scheduling values.
   {{ include "zollo-app.worker" (dict
        "root" $ "component" "worker" "values" .Values.worker
        "image" (include "app.backendImage" .) "command" (list "celery" ...)
-       "replicas" .Values.worker.replicas
-       "envFrom" (include "app.envFrom" .)          # optional, YAML list
-       "annotations" (include "app.checksums" .)    # optional, YAML map
-       "serviceAccountName" (include "app.fullname" .)  # optional
-       "singleton" true) }}                         # optional: Recreate, never two at once
+       "replicas" .Values.worker.replicas            # default 1; 0 is allowed
+       "autoscaled" true                             # optional: no replicas (HPA/KEDA owns it)
+       "envFrom" (include "app.envFrom" .)           # optional, YAML string or list
+       "env" (list (dict "name" "X" "value" "y"))    # optional, added after HOME
+       "annotations" (include "app.checksums" .)     # optional, YAML string or dict
+       "serviceAccountName" (include "app.fullname" .)  # optional; no API token without it
+       "singleton" true) }}                          # optional: Recreate, never two at once
 
-"singleton" is for a scheduler (Celery beat): it forces one replica and the Recreate
-strategy, so a rollout never runs two schedulers. From `values` it reads
-podAnnotations, podSecurityContext, securityContext, livenessProbe, resources and the
-scheduling keys.
+The container runs in /tmp (workingDir and HOME), so files a process writes to its
+working directory, such as Celery beat's celerybeat-schedule, land on the writable
+emptyDir. "singleton" is for a scheduler (Celery beat): it forces one replica and the
+Recreate strategy, so a rollout never runs two schedulers. From `values` it reads
+podAnnotations (merged over `annotations`), podSecurityContext, securityContext,
+livenessProbe, resources and the scheduling keys.
 */}}
+{{- define "zollo-app.asYaml" -}}
+{{- if kindIs "string" . }}{{ . }}{{ else }}{{ toYaml . }}{{ end }}
+{{- end }}
+
 {{- define "zollo-app.worker" -}}
 {{- $root := .root -}}
 {{- $v := .values | default dict -}}
@@ -29,7 +37,11 @@ metadata:
   labels:
     {{- include "zollo-app.componentLabels" (list $root $component) | nindent 4 }}
 spec:
-  replicas: {{ if .singleton }}1{{ else }}{{ .replicas | default 1 }}{{ end }}
+  {{- if .singleton }}
+  replicas: 1
+  {{- else if not .autoscaled }}
+  replicas: {{ if kindIs "invalid" .replicas }}1{{ else }}{{ .replicas }}{{ end }}
+  {{- end }}
   {{- if .singleton }}
   strategy:
     type: Recreate
@@ -39,20 +51,20 @@ spec:
       {{- include "zollo-app.selectorLabels" (list $root $component) | nindent 6 }}
   template:
     metadata:
-      {{- if or .annotations $v.podAnnotations }}
+      {{- $annotations := .annotations | default dict }}
+      {{- if kindIs "string" $annotations }}{{ $annotations = fromYaml $annotations }}{{ end }}
+      {{- $annotations = merge (deepCopy ($v.podAnnotations | default dict)) $annotations }}
+      {{- with $annotations }}
       annotations:
-        {{- with .annotations }}
-        {{- . | nindent 8 }}
-        {{- end }}
-        {{- with $v.podAnnotations }}
         {{- toYaml . | nindent 8 }}
-        {{- end }}
       {{- end }}
       labels:
         {{- include "zollo-app.componentLabels" (list $root $component) | nindent 8 }}
     spec:
       {{- with .serviceAccountName }}
       serviceAccountName: {{ . }}
+      {{- else }}
+      automountServiceAccountToken: false
       {{- end }}
       {{- with $root.Values.imagePullSecrets }}
       imagePullSecrets:
@@ -66,13 +78,17 @@ spec:
           imagePullPolicy: {{ dig "image" "pullPolicy" "IfNotPresent" ($root.Values | merge dict) }}
           command:
             {{- toYaml .command | nindent 12 }}
+          # Writable working directory and home on a read-only root filesystem.
+          workingDir: /tmp
           {{- with .envFrom }}
           envFrom:
-            {{- . | nindent 12 }}
+            {{- include "zollo-app.asYaml" . | nindent 12 }}
           {{- end }}
           env:
-            # Writable home on a read-only root filesystem.
             - { name: HOME, value: /tmp }
+            {{- with .env }}
+            {{- include "zollo-app.asYaml" . | nindent 12 }}
+            {{- end }}
           securityContext:
             {{- include "zollo-app.securityContext" $v.securityContext | nindent 12 }}
           {{- with $v.livenessProbe }}

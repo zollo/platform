@@ -56,7 +56,15 @@ spec:
      "command" (list "celery" "-A" "app" "worker")
      "replicas" .Values.worker.replicas
      "envFrom" "- secretRef:\n    name: sample-secrets"
+     "env" (list (dict "name" "QUEUE" "value" "default"))
      "annotations" "checksum/config: abc") }}
+---
+{{ include "zollo-app.worker" (dict
+     "root" . "component" "scaled" "values" .Values.worker
+     "image" "busybox" "command" (list "true") "autoscaled" true
+     "serviceAccountName" "sample-sa"
+     "envFrom" (list (dict "configMapRef" (dict "name" "sample-config")))
+     "annotations" (dict "a" "1")) }}
 ---
 {{ include "zollo-app.worker" (dict
      "root" . "component" "beat" "values" .Values.worker

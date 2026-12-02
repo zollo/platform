@@ -13,6 +13,9 @@ metrics:
     enabled: true
 worker:
   replicas: 2
+  podAnnotations:
+    checksum/config: user
+    extra: "yes"
   nodeSelector:
     kubernetes.io/os: linux
   resources:
