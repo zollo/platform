@@ -29,10 +29,20 @@ def verify_password(plain: str, hashed: str | None) -> bool:
 class TokenIssuer:
     """Signs and checks session JWTs."""
 
-    def __init__(self, secret_key: str, *, algorithm: str = "HS256", expire_minutes: int = 1440):
+    def __init__(
+        self,
+        secret_key: str,
+        *,
+        algorithm: str = "HS256",
+        expire_minutes: int = 1440,
+        leeway_seconds: int = 10,
+    ):
         self.secret_key = secret_key
         self.algorithm = algorithm
         self.expire_minutes = expire_minutes
+        # Clock skew allowed between replicas: PyJWT >= 2.10 rejects an `iat` in the
+        # future, so a token minted on a pod whose clock runs ahead would 401 elsewhere.
+        self.leeway_seconds = leeway_seconds
 
     def create(
         self,
@@ -53,7 +63,7 @@ class TokenIssuer:
 
     def decode(self, token: str) -> dict[str, Any]:
         """The token's claims; raises `jwt.PyJWTError` if it is invalid or expired."""
-        return jwt.decode(token, self.secret_key, algorithms=[self.algorithm])
+        return jwt.decode(token, self.secret_key, algorithms=[self.algorithm], leeway=self.leeway_seconds)
 
 
 class ApiKeys:
