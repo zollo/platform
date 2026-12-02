@@ -75,6 +75,9 @@ class Operation:
     body_fields: list[str] | None = None
     # Multipart fields carrying a file (sent base64 as an argument of the same name).
     file_fields: list[str] = field(default_factory=list)
+    # Body fields that may be null. A null for any other field means "not given": models
+    # often send every optional argument, and the API would reject or misread the null.
+    nullable_fields: frozenset[str] = frozenset()
     # The output schema wraps a non-object response in `result`.
     wrapped_output: bool = False
 
@@ -127,6 +130,14 @@ def _resolve(schema: dict[str, Any], components: dict[str, Any]) -> dict[str, An
     if isinstance(ref, str) and ref.startswith(_REF_PREFIX):
         return components[ref[len(_REF_PREFIX) :]]
     return schema
+
+
+def _accepts_null(schema: dict[str, Any], components: dict[str, Any]) -> bool:
+    schema = _resolve(schema, components)
+    type_value = schema.get("type")
+    if type_value == "null" or (isinstance(type_value, list) and "null" in type_value):
+        return True
+    return any(_accepts_null(s, components) for s in schema.get("anyOf", []) + schema.get("oneOf", []))
 
 
 def _is_file(schema: dict[str, Any]) -> bool:
@@ -241,6 +252,7 @@ def _build_operation(
         if fields and not set(fields) & set(properties):
             # Flatten the body's fields into the arguments: easier for a model to fill.
             op.body_fields = list(fields)
+            op.nullable_fields = frozenset(k for k, v in fields.items() if _accepts_null(v, components))
             for key, value in fields.items():
                 if op.body_kind == "multipart" and _is_file(value):
                     op.file_fields.append(key)
@@ -313,7 +325,11 @@ def _build_request(op: Operation, args: dict[str, Any]) -> dict[str, Any]:
             if "body" in args:
                 request["json"] = args["body"]
         else:
-            request["json"] = {k: args[k] for k in op.body_fields if k in args}
+            request["json"] = {
+                k: args[k]
+                for k in op.body_fields
+                if k in args and (args[k] is not None or k in op.nullable_fields)
+            }
     elif op.body_kind == "multipart":
         files, data = {}, {}
         for key in op.body_fields or []:

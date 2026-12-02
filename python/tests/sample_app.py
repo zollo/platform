@@ -74,6 +74,7 @@ auth = BearerAuth(
 class Note(BaseModel):
     title: str
     body: str = ""
+    tag: str | None = None
 
 
 router = APIRouter(prefix="/api")
