@@ -439,7 +439,7 @@ class OpenAPIMCP:
 
     async def _user(self, headers: dict[str, str] | None) -> Any | None:
         token = _bearer(headers or {})
-        if not token or self._resolve_user is None:
+        if not token or self.public:
             return None
         return await self._resolve_user(token)
 
@@ -561,6 +561,7 @@ def tools_document(mcp: OpenAPIMCP) -> dict[str, Any]:
         "excluded_operations": dict(sorted(mcp.excluded.items())),
         "tools": [
             t.model_dump(mode="json", by_alias=True, exclude_none=True)
-            for t in sorted(mcp.tools(), key=lambda t: t.name)
+            # A public server never lists admin-only tools, so neither does its document.
+            for t in sorted(mcp.tools(admin=not mcp.public), key=lambda t: t.name)
         ],
     }
