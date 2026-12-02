@@ -44,7 +44,7 @@ spec:
   strategy:
     type: Recreate
   {{- else if not .autoscaled }}
-  replicas: {{ if hasKey . "replicas" }}{{ .replicas }}{{ else }}1{{ end }}
+  replicas: {{ if kindIs "invalid" .replicas }}1{{ else }}{{ .replicas }}{{ end }}{{/* unset or nil: 1 */}}
   {{- end }}
   selector:
     matchLabels:
