@@ -51,6 +51,7 @@ def main() -> int:
         "--set", "podDisruptionBudget.enabled=false",
         "--set-string", "image.tag=1.10",
         "--set-json", 'backend.securityContext={"allowPrivilegeEscalation":false}',
+        "--set-json", 'worker.securityContext={"allowPrivilegeEscalation":false}',
     )  # fmt: skip
     for text in ("kind: ServiceMonitor", "kind: PodDisruptionBudget", "readOnlyRootFilesystem"):
         expect(text, off, present=False)
@@ -65,6 +66,25 @@ def main() -> int:
     expect("app.kubernetes.io/part-of: zollo-platform", pod_labels)
     for text in ("helm.sh/chart", "app.kubernetes.io/version"):
         expect(text, pod_labels, present=False)
+
+    # Workers: no Service, hardened, writable /tmp; beat is a Recreate singleton.
+    worker = out.split("name: s-sample-worker", 1)[1].split("\n---", 1)[0]
+    for text in (
+        "replicas: 2",
+        "app.kubernetes.io/component: worker",
+        "checksum/config: abc",
+        "name: sample-secrets",
+        "readOnlyRootFilesystem: true",
+        "mountPath: /tmp",
+        "kubernetes.io/os: linux",
+        "cpu: 10m",
+    ):
+        expect(text, worker)
+    expect("strategy:", worker, present=False)
+    beat = out.split("name: s-sample-beat", 1)[1].split("\n---", 1)[0]
+    for text in ("replicas: 1", "type: Recreate", "- beat"):
+        expect(text, beat)
+    expect("annotations:", beat, present=False)
 
     # The packaged library ships templates only, never the sample (which vendors a copy).
     with tempfile.TemporaryDirectory() as pkg:
