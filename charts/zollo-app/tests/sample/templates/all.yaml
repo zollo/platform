@@ -29,3 +29,23 @@ spec:
 {{ include "zollo-app.pdb" (dict "root" . "component" "backend") }}
 ---
 {{ include "zollo-app.serviceMonitor" (dict "root" . "component" "backend") }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "zollo-app.fullname" . }}-postgres
+  labels:
+    {{- include "zollo-app.componentLabels" (list . "postgres") | nindent 4 }}
+spec:
+  serviceName: {{ include "zollo-app.fullname" . }}-postgres
+  selector:
+    matchLabels:
+      {{- include "zollo-app.selectorLabels" (list . "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "zollo-app.stablePodLabels" (list . "postgres") | nindent 8 }}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
