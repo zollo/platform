@@ -134,8 +134,8 @@ def _resolve(schema: dict[str, Any], components: dict[str, Any]) -> dict[str, An
 
 def _accepts_null(schema: dict[str, Any], components: dict[str, Any]) -> bool:
     schema = _resolve(schema, components)
-    types_ = schema.get("type")
-    if types_ == "null" or (isinstance(types_, list) and "null" in types_):
+    type_value = schema.get("type")
+    if type_value == "null" or (isinstance(type_value, list) and "null" in type_value):
         return True
     return any(_accepts_null(s, components) for s in schema.get("anyOf", []) + schema.get("oneOf", []))
 
