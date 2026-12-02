@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import timedelta
 
 import jwt
@@ -27,11 +28,26 @@ def test_tokens_round_trip_and_expire():
     issuer = TokenIssuer("k" * 32)
     claims = issuer.decode(issuer.create("abc", {"typ": "guest"}))
     assert claims["sub"] == "abc" and claims["typ"] == "guest"
-    expired = issuer.create("abc", expires_in=timedelta(seconds=-1))
+    expired = issuer.create("abc", expires_in=timedelta(seconds=-60))
     with pytest.raises(jwt.ExpiredSignatureError):
         issuer.decode(expired)
     with pytest.raises(jwt.InvalidSignatureError):
         TokenIssuer("other" * 8).decode(issuer.create("abc"))
+
+
+def test_tokens_tolerate_clock_skew():
+    issuer = TokenIssuer("k" * 32)
+    # Minted on a replica whose clock runs 5 s ahead: `iat` is in the future here.
+    ahead = jwt.encode(
+        {"sub": "abc", "iat": int(time.time()) + 5, "exp": int(time.time()) + 3600},
+        "k" * 32,
+        algorithm="HS256",
+    )
+    assert issuer.decode(ahead)["sub"] == "abc"
+    # Just expired, within the leeway, still accepted; well past it, refused.
+    assert issuer.decode(issuer.create("abc", expires_in=timedelta(seconds=-5)))
+    with pytest.raises(jwt.ExpiredSignatureError):
+        TokenIssuer("k" * 32, leeway_seconds=0).decode(issuer.create("abc", expires_in=timedelta(seconds=-5)))
 
 
 def test_api_keys():
