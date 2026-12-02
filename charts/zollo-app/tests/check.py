@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -57,12 +58,19 @@ def main() -> int:
 
     expect("maxUnavailable: 0", render("--set", "podDisruptionBudget.maxUnavailable=0"))
 
+    # A release must not change the Postgres pod template (that would restart the database).
+    sts = out.split("kind: StatefulSet", 1)[1]
+    pod_labels = sts.split("template:", 1)[1].split("spec:", 1)[0]
+    expect("app.kubernetes.io/component: postgres", pod_labels)
+    expect("app.kubernetes.io/part-of: zollo-platform", pod_labels)
+    for text in ("helm.sh/chart", "app.kubernetes.io/version"):
+        expect(text, pod_labels, present=False)
+
     # The packaged library ships templates only, never the sample (which vendors a copy).
-    listing = subprocess.run(
-        ["sh", "-c", f"cd {HERE.parent.parent} && helm package zollo-app -d /tmp/zollo-app-pkg >/dev/null "
-         "&& tar tzf /tmp/zollo-app-pkg/zollo-app-*.tgz"],
-        check=True, capture_output=True, text=True,
-    ).stdout  # fmt: skip
+    with tempfile.TemporaryDirectory() as pkg:
+        helm("package", str(HERE.parent), "-d", pkg)
+        (tgz,) = Path(pkg).glob("zollo-app-*.tgz")
+        listing = subprocess.run(["tar", "tzf", str(tgz)], check=True, capture_output=True, text=True).stdout
     expect("zollo-app/tests/", listing, present=False)
     expect("zollo-app/templates/_names.tpl", listing)
 

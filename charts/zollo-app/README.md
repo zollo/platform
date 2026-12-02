@@ -7,7 +7,7 @@ monitors its pods the same way.
 # Chart.yaml of an app chart
 dependencies:
   - name: zollo-app
-    version: 0.1.0
+    version: 0.2.0
     repository: oci://ghcr.io/zollo/charts
 ```
 
@@ -18,6 +18,7 @@ Run `helm dependency build charts/<app>` before `helm lint` / `helm template` / 
 |---|---|
 | `zollo-app.name`, `.fullname`, `.chart` | Standard names (`nameOverride` / `fullnameOverride`) |
 | `zollo-app.labels`, `.selectorLabels (list . "c")`, `.componentLabels (list . "c")` | Recommended labels plus `app.kubernetes.io/part-of: zollo-platform` |
+| `zollo-app.stablePodLabels (list . "c")` | Pod-template labels with no chart or app version, for a StatefulSet (Postgres) that must not restart on every release |
 | `zollo-app.tag`, `.image (list . repo)` | Image tag from `image.tag`, else the chart appVersion, else `latest` |
 | `zollo-app.podSecurityContext v`, `.securityContext v` | The value given, or the hardened default (non-root, RuntimeDefault seccomp, read-only root, no capabilities) when unset |
 | `zollo-app.scheduling v` | nodeSelector / tolerations / affinity / topologySpreadConstraints of one component |

@@ -4,7 +4,7 @@ description: Zollo Platform library chart (S5) - shared names, labels, pod defau
 type: library
 # Bump to release: .github/workflows/chart-release.yml publishes
 # oci://ghcr.io/zollo/charts/zollo-app:<version> when this changes on main.
-version: 0.1.0
+version: 0.2.0
 home: https://github.com/zollo/platform
 sources:
   - https://github.com/zollo/platform

@@ -50,6 +50,17 @@ app.kubernetes.io/component: {{ index . 1 }}
 app.kubernetes.io/component: {{ index . 1 }}
 {{- end }}
 
+{{/*
+Pod-template labels that never change between releases: (list . "postgres"). Use them for
+a StatefulSet whose pod should restart only when its spec really changes (a database).
+componentLabels carry the chart and app versions, so every release would restart it.
+*/}}
+{{- define "zollo-app.stablePodLabels" -}}
+{{- include "zollo-app.selectorLabels" . }}
+app.kubernetes.io/managed-by: {{ (index . 0).Release.Service }}
+app.kubernetes.io/part-of: zollo-platform
+{{- end }}
+
 {{/* Image tag: .Values.image.tag (quote numeric tags like "1.10" in values), else the chart appVersion (a published chart), else "latest". */}}
 {{- define "zollo-app.tag" -}}
 {{- dig "image" "tag" "" (.Values | merge dict) | toString | default .Chart.AppVersion | default "latest" }}

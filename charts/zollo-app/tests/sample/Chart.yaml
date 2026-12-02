@@ -4,5 +4,5 @@ version: 0.0.1
 appVersion: "1.2.3"
 dependencies:
   - name: zollo-app
-    version: 0.1.0
+    version: 0.2.0
     repository: file://../..
