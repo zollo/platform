@@ -94,7 +94,8 @@ def main() -> int:
         expect(text, scaled)
     for text in ("replicas:", "automountServiceAccountToken", "map["):
         expect(text, scaled, present=False)
-    expect("replicas: 0", render("--set", "worker.replicas=0"))
+    zero = render("--set", "worker.replicas=0").split("name: s-sample-worker", 1)[1]
+    expect("replicas: 0", zero.split("\n---", 1)[0])
     beat = out.split("name: s-sample-beat", 1)[1].split("\n---", 1)[0]
     for text in ("replicas: 1", "type: Recreate", "- beat"):
         expect(text, beat)

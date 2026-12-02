@@ -22,7 +22,8 @@ Recreate strategy, so a rollout never runs two schedulers. From `values` it read
 podAnnotations (merged over `annotations`), podSecurityContext, securityContext,
 livenessProbe, resources and the scheduling keys.
 */}}
-{{- define "zollo-app.asYaml" -}}
+{{/* Internal: a YAML string as is, anything else through toYaml. */}}
+{{- define "zollo-app._asYaml" -}}
 {{- if kindIs "string" . }}{{ . }}{{ else }}{{ toYaml . }}{{ end }}
 {{- end }}
 
@@ -77,17 +78,17 @@ spec:
           image: {{ .image | quote }}
           imagePullPolicy: {{ dig "image" "pullPolicy" "IfNotPresent" ($root.Values | merge dict) }}
           command:
-            {{- toYaml .command | nindent 12 }}
+            {{- toYaml (required "zollo-app.worker needs a command" .command) | nindent 12 }}
           # Writable working directory and home on a read-only root filesystem.
           workingDir: /tmp
           {{- with .envFrom }}
           envFrom:
-            {{- include "zollo-app.asYaml" . | nindent 12 }}
+            {{- include "zollo-app._asYaml" . | nindent 12 }}
           {{- end }}
           env:
             - { name: HOME, value: /tmp }
             {{- with .env }}
-            {{- include "zollo-app.asYaml" . | nindent 12 }}
+            {{- include "zollo-app._asYaml" . | nindent 12 }}
             {{- end }}
           securityContext:
             {{- include "zollo-app.securityContext" $v.securityContext | nindent 12 }}

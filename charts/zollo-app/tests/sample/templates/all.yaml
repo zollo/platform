@@ -56,7 +56,7 @@ spec:
      "command" (list "celery" "-A" "app" "worker")
      "replicas" .Values.worker.replicas
      "envFrom" "- secretRef:\n    name: sample-secrets"
-     "env" (list (dict "name" "QUEUE" "value" "default"))
+     "env" "- name: QUEUE\n  value: default"
      "annotations" "checksum/config: abc") }}
 ---
 {{ include "zollo-app.worker" (dict
