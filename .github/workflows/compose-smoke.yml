@@ -75,4 +75,4 @@ jobs:
         run: $COMPOSE logs
       - name: Tear down
         if: always()
-        run: $COMPOSE down -v
+        run: $COMPOSE down -v --timeout 0  # nothing to save: don't wait for a clean stop

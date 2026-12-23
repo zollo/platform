@@ -61,3 +61,6 @@ jobs:
       - uses: github/codeql-action/analyze@v3
         with:
           category: /language:${{ matrix.language }}
+          # GitHub sometimes takes minutes to process the upload. A PR doesn't wait for that; a
+          # push does, so a release never ships on results GitHub couldn't process.
+          wait-for-processing: ${{ github.event_name != 'pull_request' }}

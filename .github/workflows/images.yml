@@ -129,6 +129,9 @@ jobs:
         with:
           sarif_file: ${{ steps.scan.outputs.sarif }}
           category: grype-${{ matrix.image.name || 'image' }}
+          # GitHub sometimes takes minutes to process it. The upload is advisory, so a
+          # processing error shows only in the Security tab, not here.
+          wait-for-processing: false
       - name: Sign image (keyless)
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
